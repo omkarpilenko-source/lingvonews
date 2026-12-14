@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>News in English</title>
+<meta name="description" content="Read real news adapted to B2 English. Tap any word or phrase for a translation, save it to your own dictionary, and practise with simple tasks after each story.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#151515,#ededed);--mute:light-dark(#5f5f5f,#a3a3a3);--line:light-dark(#e2e2e2,#2d2d2d);--soft:light-dark(#f5f5f4,#1b1b1b);--acc:light-dark(#cf2118,#ff5b50);--accbg:light-dark(#fde9e7,#3b1713);--ok:light-dark(#127a3a,#52c77f);--okbg:light-dark(#e3f4e9,#14301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+a{color:var(--acc)}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:max(16px,4vw)}
+header{background:#141414;color:#f4f4f4;border-bottom:5px solid #cf2118}
+.mast{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px;padding-block:18px 10px}
+.mast h1{font:700 clamp(30px,5vw,46px)/1.05 Newsreader,Georgia,serif;margin:0}
+.mast h1 b{display:inline-block;font:700 15px/1 Inter,sans-serif;background:#cf2118;color:#fff;padding:6px 8px;border-radius:4px;vertical-align:middle;margin-left:10px}
+#stats{color:#bdbdbd;font-size:14px}
+.acct{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#acctbtn{min-height:40px;padding:0 14px;border:1px solid #555;border-radius:8px;background:transparent;color:#fff;font:600 14px Inter,sans-serif}
+#auth{border:0;border-radius:14px;padding:0;width:min(420px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}
+#auth::backdrop{background:rgb(0 0 0/.55)}
+#auth form{padding:26px;display:grid;gap:12px}
+#auth h2{font:700 26px/1.2 Newsreader,Georgia,serif;margin:0 0 4px}
+#auth label{display:grid;gap:6px;font-size:14px;color:var(--mute)}
+#auth input{min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font:16px Inter,sans-serif}
+#auth .row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#auth .link{border:0;background:none;color:var(--acc);font:600 14px Inter,sans-serif;padding:6px 0;min-height:32px}
+#auth .msg{font-size:14px;color:var(--mute);margin:0}
+#auth .msg.err{color:var(--acc)}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav button{flex:none;background:none;border:0;min-height:44px;padding:0 14px;font-weight:600;font-size:15px}
+#secs button{color:#cfcfcf;border-bottom:3px solid transparent;margin-bottom:-5px}
+#secs button[aria-current=true]{color:#fff;border-bottom-color:#fff}
+#views{border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+#views button{color:var(--mute);border-bottom:3px solid transparent}
+#views button[aria-current=true]{color:var(--ink);border-bottom-color:var(--acc)}
+#views .n{display:inline-block;min-width:22px;padding:1px 6px;margin-left:6px;border-radius:11px;background:var(--acc);color:#fff;font-size:12px;line-height:18px;text-align:center}
+main{padding-block:24px 120px}
+.grid{display:grid;gap:32px}
+@media(min-width:1000px){.grid{grid-template-columns:minmax(0,1fr) 340px}}
+.kick{color:var(--acc);font-weight:700;font-size:14px}
+article h2{font:700 clamp(30px,4.4vw,46px)/1.08 Newsreader,Georgia,serif;margin:6px 0 12px}
+.meta{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:22px}
+.body p{font:400 19px/1.7 Newsreader,Georgia,serif;margin:0 0 18px;max-width:68ch}
+.w{cursor:pointer;border-radius:3px}
+.w:hover{background:var(--soft)}
+.g{border-bottom:2px dotted var(--acc)}
+.known,.g.known{background:var(--accbg)}
+.w.sel{background:var(--acc);color:#fff}
+.feed{max-width:820px}
+.day{font:600 14px/1.2 Inter,sans-serif;color:var(--mute);margin:30px 0 0;padding-bottom:8px;border-bottom:3px solid var(--ink)}
+.day:first-of-type{margin-top:4px}
+.feed ul{list-style:none;margin:0;padding:0}
+.feed li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;border-bottom:1px solid var(--line)}
+.feed li .item{display:grid;grid-template-columns:132px minmax(0,1fr);column-gap:16px;row-gap:5px;align-content:start;width:100%;text-align:left;background:none;border:0;padding:16px 0;color:inherit}
+.item>span,.item>b{grid-column:2}
+.cov{overflow:hidden;background:#1b1b1b}.cov svg{display:block;width:100%;height:100%}
+.item .thumb{grid-column:1;grid-row:1/span 3;width:132px;height:88px;border-radius:10px}
+.hero{height:clamp(170px,30vw,320px);border-radius:14px;margin:4px 0 18px}
+@media(max-width:600px){.feed li .item{grid-template-columns:76px minmax(0,1fr);column-gap:12px}.item .thumb{width:76px;height:56px;border-radius:8px}}
+.tag{flex:none;margin-top:16px;min-height:32px;padding:4px 12px;border-radius:16px;border:1.5px solid var(--c,var(--acc));background:none;color:var(--c,var(--acc));font:600 13px/1.2 Inter,sans-serif;white-space:nowrap}
+.tag:hover{background:color-mix(in srgb,var(--c,var(--acc)) 12%,transparent)}
+.kick{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.kick .tag{margin-top:0}.kick span{color:var(--mute);font-weight:600}
+.feed li .item:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.feed .src{font-size:13px;color:var(--acc);font-weight:600}
+.feed b{font:700 clamp(21px,2.6vw,26px)/1.2 Newsreader,Georgia,serif}
+.feed .lead{color:var(--mute);font:400 16px/1.5 Newsreader,Georgia,serif;max-width:68ch}
+.back{background:none;border:0;min-height:44px;padding:0;color:var(--acc);font-weight:600;font-size:15px;margin-bottom:6px}
+#selbtn{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:25;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.hint{color:var(--mute);font-size:14px;margin:0 0 18px}
+aside h3,section h3{font:700 20px/1.2 Newsreader,Georgia,serif;margin:0 0 12px}
+.gl{list-style:none;margin:0 0 28px;padding:0;border-top:1px solid var(--line)}
+.gl li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.gl b{font-weight:600}.gl small{grid-column:1;color:var(--mute);font-size:14px}
+.add{min-height:44px;min-width:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px;font-weight:600;font-size:14px}
+.add[disabled]{color:var(--ok);border-color:transparent;cursor:default}
+.more{list-style:none;margin:0;padding:0}
+.more button{width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 0;font:600 17px/1.3 Newsreader,Georgia,serif}
+.more button small{display:block;font:400 13px Inter,sans-serif;color:var(--mute);margin-top:4px}
+.tasks{margin-top:36px;border-top:3px solid var(--ink);padding-top:18px;max-width:68ch}
+.task{margin-bottom:34px}
+.task h4{font:700 18px/1.3 Inter,sans-serif;margin:0 0 4px}
+.ti{margin:0 0 22px}
+.tq{font:400 19px/1.5 Newsreader,Georgia,serif;margin:0 0 8px}
+.tq mark{background:var(--okbg);color:inherit;padding:0 3px;border-radius:3px}
+.tf{display:flex;gap:10px}.tf .opt{flex:1;max-width:170px;text-align:center}
+.why{font-size:15px;margin:8px 0 0;color:var(--mute)}.why b{color:var(--ok)}.why b.no{color:var(--acc)}
+.score{font-weight:700;margin:0}
+.btn{min-height:48px;padding:0 18px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:600}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn[disabled]{opacity:.5;cursor:default}
+.empty{padding:48px 0;color:var(--mute);max-width:52ch}
+.empty b{display:block;color:var(--ink);font:700 26px/1.2 Newsreader,Georgia,serif;margin-bottom:8px}
+#q{width:100%;max-width:420px;font-size:16px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);margin-bottom:16px}
+.dict{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.dict li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.dict .wd{font:600 21px/1.2 Newsreader,Georgia,serif}
+.dict .ru{font-weight:600}
+.dict .en,.dict .ex{color:var(--mute);font-size:14px}
+.dict .ex{font-style:italic}
+.dict .acts{grid-column:2;grid-row:1/span 4;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.lvl{display:flex;gap:3px;margin-top:4px}.lvl i{width:14px;height:5px;border-radius:2px;background:var(--line)}.lvl i.on{background:var(--acc)}
+.dict input{font-size:16px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:8px 0 28px}
+.mode{text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:18px;min-height:110px}
+.mode b{display:block;font:700 22px/1.2 Newsreader,Georgia,serif;margin-bottom:6px}
+.mode span{color:var(--mute);font-size:14px}
+.mode[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.stage{max-width:640px}
+.prog{height:6px;background:var(--soft);border-radius:3px;margin-bottom:18px;overflow:hidden}.prog i{display:block;height:100%;background:var(--acc)}
+.card{border:1px solid var(--line);border-radius:16px;padding:clamp(20px,4vw,32px);background:var(--bg)}
+.card .big{font:700 clamp(30px,6vw,42px)/1.1 Newsreader,Georgia,serif;margin:0 0 12px}
+.card .sent{font:400 18px/1.6 Newsreader,Georgia,serif;margin:0 0 18px}
+.card .sent mark{background:var(--accbg);color:inherit;padding:0 2px}
+.card .ans{border-top:1px solid var(--line);padding-top:14px;margin-bottom:18px}
+.card .ans b{font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.opts{display:grid;gap:10px;margin-top:6px}
+.opt{min-height:52px;text-align:left;padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:17px}
+.opt.right{background:var(--okbg);border-color:var(--ok)}
+.opt.wrong{background:var(--accbg);border-color:var(--acc)}
+.pairs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pairs div{display:grid;gap:10px;align-content:start}
+.pairs .opt.sel{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.pairs .opt.done{opacity:.35;cursor:default}
+.res{font:700 28px/1.2 Newsreader,Georgia,serif;margin:0 0 8px}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;display:none;padding:0 12px 12px}
+#sheet.open{display:block}
+#sheet .in{max-width:620px;margin:0 auto;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:18px 20px}
+#sheet .top{display:flex;justify-content:space-between;align-items:start;gap:12px}
+#sheet .wd{font:700 28px/1.15 Newsreader,Georgia,serif}
+#sheet .x{background:none;border:0;min-width:44px;min-height:44px;font-size:26px;line-height:1;color:var(--mute)}
+#sheet .ru{font-size:19px;font-weight:600;margin:4px 0}
+#sheet .en{color:var(--mute);margin:0 0 14px}
+#sheet input{font-size:16px;min-height:44px;width:100%;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:6px 0 12px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#141414;color:#fff;border-radius:10px;padding:10px 12px 10px 16px;display:none;align-items:center;gap:12px;z-index:30;max-width:calc(100vw - 32px);font-size:15px}
+#toast.on{display:flex}
+#toast button{background:none;border:0;color:#ff8a82;font-weight:700;min-height:36px}
+.err{color:var(--acc);font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap mast"><h1>News in English<b>B2</b></h1><div class="acct"><div id="stats">Loading…</div><button id="acctbtn" hidden>Sign in</button></div></div>
+  <div class="wrap"><nav id="secs" aria-label="Sections"></nav></div>
+</header>
+<div id="views"><div class="wrap"><nav aria-label="Mode">
+  <button data-v="read" aria-current="true">Read</button>
+  <button data-v="dict">Dictionary</button>
+  <button data-v="ex">Practice<span class="n" id="duen" hidden></span></button>
+</nav></div></div>
+
+<main class="wrap">
+  <section id="read"><div class="empty"><b>Loading the news…</b></div></section>
+  <section id="dict" hidden>
+    <input id="q" type="search" placeholder="Search words" aria-label="Search words">
+    <ul class="dict" id="dlist"></ul>
+  </section>
+  <section id="ex" hidden>
+    <h3 id="exhead">Practice</h3>
+    <div class="modes" id="modes">
+      <button class="mode" data-m="flash"><b>Flashcards</b><span>Recall the meaning, then check yourself</span></button>
+      <button class="mode" data-m="gap"><b>Fill the gap</b><span>A sentence from the news with a missing word</span></button>
+      <button class="mode" data-m="pairs"><b>Match</b><span>Match each word with its translation</span></button>
+    </div>
+    <div class="stage" id="stage"></div>
+  </section>
+</main>
+
+<div id="sheet" role="dialog" aria-label="Word"><div class="in" id="sheetin"></div></div>
+<button class="btn" id="selbtn" hidden></button>
+<dialog id="auth" aria-labelledby="authh">
+  <form id="authf" method="dialog" novalidate>
+    <h2 id="authh">Sign in</h2>
+    <p class="msg" id="authsub">Your dictionary and practice are saved to your account.</p>
+    <label>Email<input id="aemail" type="email" autocomplete="email" required></label>
+    <label id="apwl">Password<input id="apw" type="password" autocomplete="current-password" minlength="8" required></label>
+    <p class="msg" id="amsg" role="status"></p>
+    <button class="btn" id="ago" type="submit">Sign in</button>
+    <div class="row"><button class="link" type="button" id="aswitch">Create an account</button><button class="link" type="button" id="aforgot">Forgot password?</button></div>
+    <button class="btn ghost" type="button" id="aclose">Not now</button>
+  </form>
+</dialog>
+<div id="toast" role="status"><span id="tmsg"></span><button id="tundo" hidden>Undo</button></div>
+
+<script>
+{
+const SECS=[{id:'football',n:'Football',c:'light-dark(#17703a,#5ccf86)'},{id:'esports',n:'Esports',c:'light-dark(#5b35c4,#a98bff)'},{id:'betting',n:'Betting',c:'light-dark(#b45309,#f6a453)'},{id:'marketing',n:'Marketing',c:'light-dark(#0b62a4,#6cb8f0)'},{id:'politics',n:'Politics',c:'light-dark(#b3261e,#ff7a70)'}];
+const secOf=id=>SECS.find(s=>s.id===id);
+const tag=id=>{const s=secOf(id);return s?`<button class="tag" data-sec="${s.id}" style="--c:${s.c}" aria-label="Show only ${s.n}">${esc(s.n)}</button>`:''};
+/* ---------- covers: drawn illustrations, one per section, colour varies per story ---------- */
+let gidN=0;
+const hashId=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h};
+const PAL={
+  football:[['#0a1f14','#1f5c37','#2f8f4e','#3fa35f'],['#0d1b2a','#1b3a5c','#2a8a4a','#38a05a'],['#1a1030','#3a2a5c','#2c8748','#3c9c58']],
+  esports:[['#140b33','#2d1b69','#ff7a1a'],['#071a2c','#0f3d63','#33d1ff'],['#1d0a1f','#4a1450','#ffd23f']],
+  betting:[['#08361f','#0f5a35','#e63946'],['#0b2e3a','#11566b','#f4a261'],['#2a0f12','#5a1a22','#2ec4b6']],
+  marketing:[['#0b4f8a','#79c3f2','#ffcc00'],['#4a1d6b','#e07a5f','#3ddc97'],['#0d3b2e','#7fd1ae','#ff5d8f']],
+  politics:[['#2b1630','#c2410c','#f6c177'],['#0f1d3a','#4a6fa5','#e9d8a6'],['#1e2a1a','#7a8f5a','#f2e2b8']]
+};
+function svgWrap(inner){return `<svg viewBox="0 0 600 340" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`}
+const COVER={
+football(p,g){
+  const stripes=[0,1,2,3,4,5].map(i=>{const y1=160+i*30,y2=y1+30,w1=180+i*30*(340/180),w2=180+(i+1)*30*(340/180);return `<polygon points="${300-w1},${y1} ${300+w1},${y1} ${300+w2},${y2} ${300-w2},${y2}" fill="${i%2?p[2]:p[3]}"/>`}).join('');
+  return svgWrap(`<defs><linearGradient id="s${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient><radialGradient id="l${g}"><stop offset="0" stop-color="#fffbe6" stop-opacity=".9"/><stop offset="1" stop-color="#fffbe6" stop-opacity="0"/></radialGradient></defs>
+  <rect width="600" height="340" fill="url(#s${g})"/>
+  <polygon points="40,40 120,40 330,240 230,240" fill="#fffbe6" opacity=".07"/><polygon points="480,40 560,40 370,240 270,240" fill="#fffbe6" opacity=".07"/>
+  <circle cx="80" cy="40" r="60" fill="url(#l${g})"/><circle cx="520" cy="40" r="60" fill="url(#l${g})"/>
+  <rect x="76" y="44" width="8" height="120" fill="#0a0f0c"/><rect x="516" y="44" width="8" height="120" fill="#0a0f0c"/>
+  <rect x="52" y="26" width="56" height="22" rx="3" fill="#fff8d6"/><rect x="492" y="26" width="56" height="22" rx="3" fill="#fff8d6"/>
+  <path d="M0 120 Q300 95 600 120 L600 165 L0 165Z" fill="#0b0f0d" opacity=".85"/>
+  ${[...Array(40)].map((_,i)=>`<circle cx="${8+i*15}" cy="${132+(i%3)*8}" r="2.4" fill="${['#e9e3d0','#c94b4b','#6aa0d8'][i%3]}" opacity=".55"/>`).join('')}
+  ${stripes}
+  <ellipse cx="300" cy="236" rx="120" ry="26" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="3"/>
+  <line x1="-40" y1="236" x2="640" y2="236" stroke="#fff" stroke-opacity=".8" stroke-width="3"/>
+  <ellipse cx="392" cy="318" rx="44" ry="9" fill="#000" opacity=".35"/>
+  <circle cx="392" cy="282" r="36" fill="#f7f7f2"/><path d="M392 282 m-36 0 a36 36 0 0 0 72 0" fill="#d9d9d0" opacity=".6"/>
+  <polygon points="392,268 405,277 400,292 384,292 379,277" fill="#1b1b1b"/>
+  <path d="M369 254 l10 10 M415 254 l-10 10 M362 293 l17 -1 M422 293 l-17 -1 M392 318 l0 -26" stroke="#1b1b1b" stroke-width="3"/>
+  <circle cx="380" cy="268" r="9" fill="#fff" opacity=".7"/>`);
+},
+esports(p,g){
+  const grid=[...Array(13)].map((_,i)=>`<line x1="${300+(i-6)*30}" y1="250" x2="${300+(i-6)*120}" y2="340" stroke="${p[2]}" stroke-opacity=".25"/>`).join('')+[0,1,2,3].map(i=>`<line x1="0" y1="${255+i*i*7+i*8}" x2="600" y2="${255+i*i*7+i*8}" stroke="${p[2]}" stroke-opacity=".2"/>`).join('');
+  return svgWrap(`<defs><linearGradient id="s${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient><radialGradient id="l${g}"><stop offset="0" stop-color="${p[2]}" stop-opacity=".45"/><stop offset="1" stop-color="${p[2]}" stop-opacity="0"/></radialGradient></defs>
+  <rect width="600" height="340" fill="url(#s${g})"/>${grid}
+  <ellipse cx="300" cy="130" rx="260" ry="140" fill="url(#l${g})"/>
+  <polygon points="270,228 330,228 350,262 250,262" fill="#0a0818"/>
+  <rect x="140" y="34" width="320" height="196" rx="12" fill="#0a0818" stroke="${p[2]}" stroke-opacity=".5" stroke-width="2"/>
+  <rect x="154" y="48" width="292" height="168" rx="4" fill="#120f28"/>
+  <path d="M154 170 L220 170 L220 120 L290 120 L290 90 L380 90 L380 150 L446 150" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="10"/>
+  <rect x="170" y="190" width="70" height="10" rx="2" fill="${p[2]}" opacity=".7"/><rect x="380" y="62" width="52" height="8" rx="2" fill="#fff" opacity=".35"/>
+  <g stroke="${p[2]}" stroke-width="4" stroke-linecap="round"><line x1="300" y1="106" x2="300" y2="122"/><line x1="300" y1="142" x2="300" y2="158"/><line x1="274" y1="132" x2="290" y2="132"/><line x1="310" y1="132" x2="326" y2="132"/></g>
+  <circle cx="300" cy="132" r="3" fill="${p[2]}"/>
+  <polygon points="150,300 410,300 440,336 120,336" fill="#0a0818" stroke="${p[2]}" stroke-opacity=".35"/>
+  ${[0,1,2].map(r=>[...Array(12)].map((_,c)=>`<rect x="${140+c*22+r*-6+r*2}" y="${306+r*9}" width="16" height="6" rx="1" fill="#2a2550"/>`).join('')).join('')}
+  <ellipse cx="490" cy="314" rx="24" ry="16" fill="#0a0818" stroke="${p[2]}" stroke-opacity=".5"/><line x1="490" y1="298" x2="490" y2="308" stroke="${p[2]}" stroke-opacity=".6"/>`);
+},
+betting(p,g){
+  const stack=(x,y,n,c)=>[...Array(n)].map((_,i)=>{const yy=y-i*10;return `<rect x="${x-34}" y="${yy}" width="68" height="10" fill="${c}"/><rect x="${x-34}" y="${yy}" width="68" height="10" fill="#000" opacity=".18"/><ellipse cx="${x}" cy="${yy}" rx="34" ry="11" fill="${c}"/><ellipse cx="${x}" cy="${yy}" rx="34" ry="11" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="7 9" opacity=".85"/><ellipse cx="${x}" cy="${yy}" rx="20" ry="6" fill="none" stroke="#fff" stroke-opacity=".4"/>`}).join('');
+  return svgWrap(`<defs><radialGradient id="s${g}" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="${p[1]}"/><stop offset="1" stop-color="${p[0]}"/></radialGradient></defs>
+  <rect width="600" height="340" fill="url(#s${g})"/>
+  <path d="M-20 300 Q300 230 620 300" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="3"/>
+  <g transform="rotate(-9 190 170)"><rect x="92" y="62" width="190" height="228" rx="8" fill="#000" opacity=".25" transform="translate(8 10)"/><rect x="92" y="62" width="190" height="228" rx="8" fill="#fbfaf6"/>
+  <rect x="92" y="62" width="190" height="34" rx="8" fill="${p[2]}"/><rect x="92" y="84" width="190" height="12" fill="${p[2]}"/>
+  ${[0,1,2,3].map(i=>`<rect x="108" y="${112+i*40}" width="100" height="8" rx="3" fill="#c9c6bd"/><rect x="108" y="${125+i*40}" width="66" height="6" rx="3" fill="#e2dfd6"/><rect x="226" y="${110+i*40}" width="40" height="22" rx="4" fill="none" stroke="${p[2]}" stroke-width="2"/><rect x="234" y="${118+i*40}" width="24" height="6" rx="2" fill="${p[2]}" opacity=".7"/>`).join('')}
+  </g>
+  <ellipse cx="420" cy="296" rx="150" ry="22" fill="#000" opacity=".25"/>
+  ${stack(370,280,6,'#c1121f')}${stack(450,286,9,'#1d3557')}${stack(410,300,3,'#2b2b2b')}${stack(515,300,4,p[2])}`);
+},
+marketing(p,g){
+  return svgWrap(`<defs><linearGradient id="s${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient><linearGradient id="b${g}" x1="0" x2="1"><stop offset="0" stop-color="#111827"/><stop offset=".5" stop-color="#1f2937"/><stop offset="1" stop-color="#111827"/></linearGradient></defs>
+  <rect width="600" height="340" fill="url(#s${g})"/>
+  <polygon points="120,0 170,0 260,200 200,200" fill="#fff" opacity=".12"/><polygon points="440,0 490,0 400,200 340,200" fill="#fff" opacity=".12"/>
+  <rect x="150" y="40" width="300" height="130" rx="6" fill="#0f172a"/><rect x="160" y="50" width="280" height="110" rx="3" fill="#f8fafc"/>
+  <circle cx="230" cy="105" r="34" fill="${p[2]}"/><path d="M212 105 l12 12 l24 -26" stroke="#0f172a" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="284" y="80" width="130" height="16" rx="4" fill="#0f172a"/><rect x="284" y="104" width="96" height="10" rx="4" fill="#94a3b8"/><rect x="284" y="122" width="110" height="10" rx="4" fill="#cbd5e1"/>
+  <rect x="232" y="170" width="10" height="60" fill="#0f172a"/><rect x="358" y="170" width="10" height="60" fill="#0f172a"/>
+  <path d="M0 250 Q300 200 600 250 L600 340 L0 340Z" fill="#0b1220"/>
+  <rect x="0" y="236" width="600" height="34" fill="url(#b${g})"/>
+  ${[0,1,2,3,4].map(i=>`<rect x="${14+i*122}" y="243" width="96" height="20" rx="3" fill="${[p[2],'#ffffff',p[0],'#ffffff',p[2]][i]}" opacity=".9"/>`).join('')}
+  ${[...Array(26)].map((_,i)=>`<rect x="${(i*53)%600}" y="${(i*37)%200}" width="8" height="4" rx="1" fill="${[p[2],'#fff','#ff5d5d'][i%3]}" opacity=".8" transform="rotate(${(i*29)%90} ${(i*53)%600} ${(i*37)%200})"/>`).join('')}
+  <path d="M0 300 Q300 270 600 300" fill="none" stroke="#1e293b" stroke-width="20"/>`);
+},
+politics(p,g){
+  const cols=[0,1,2,3,4,5].map(i=>{const x=196+i*42;return `<rect x="${x}" y="190" width="20" height="96" fill="#f3ede1"/><rect x="${x+13}" y="190" width="7" height="96" fill="#000" opacity=".14"/><rect x="${x-4}" y="184" width="28" height="8" fill="#e8e0cf"/>`}).join('');
+  return svgWrap(`<defs><linearGradient id="s${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient></defs>
+  <rect width="600" height="340" fill="url(#s${g})"/>
+  <circle cx="470" cy="210" r="60" fill="${p[2]}" opacity=".55"/>
+  <rect x="268" y="40" width="3" height="40" fill="#2b2b2b"/><path d="M271 42 q14 -6 28 0 t28 0 v18 q-14 -6 -28 0 t-28 0z" fill="${p[2]}"/>
+  <path d="M232 132 a68 62 0 0 1 136 0z" fill="#efe7d6"/><path d="M300 70 a68 62 0 0 1 68 62 h-30 a38 62 0 0 0 -38 -62z" fill="#000" opacity=".12"/>
+  <rect x="226" y="128" width="148" height="18" fill="#e8e0cf"/>${[0,1,2,3,4,5,6].map(i=>`<rect x="${236+i*20}" y="132" width="8" height="12" fill="#cfc4ad"/>`).join('')}
+  <polygon points="168,184 300,146 432,184" fill="#efe7d6"/><polygon points="300,146 432,184 300,184" fill="#000" opacity=".1"/>
+  <rect x="168" y="178" width="264" height="10" fill="#e3dac6"/>
+  ${cols}
+  <rect x="150" y="286" width="300" height="12" fill="#e8e0cf"/><rect x="134" y="298" width="332" height="12" fill="#ddd3bd"/><rect x="118" y="310" width="364" height="30" fill="#d3c8b0"/>
+  <path d="M0 330 L118 316 L118 340 L0 340Z M482 316 L600 330 L600 340 L482 340Z" fill="#000" opacity=".25"/>`);
+}
+};
+function cover(a,cls){
+  const f=COVER[a.section];if(!f)return '';
+  const pal=PAL[a.section],p=pal[hashId(a.id)%pal.length];
+  return `<div class="cov ${cls}" aria-hidden="true">${f(p,'c'+(++gidN))}</div>`;
+}
+const INT=[0,1,3,7,14,30];
+const S={uid:null,open:null,nav:false,booted:false,sel:null,tap:null,sec:'all',view:'read',arts:null,words:{},cur:{},tk:{},db:null,sample:null,ex:null,tcache:{},q:''};
+try{const s=localStorage.getItem('nn-sec');if(s==='all'||SECS.some(x=>x.id===s))S.sec=s}catch(e){}
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dstr(new Date());
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return dstr(d)};
+const nice=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})};
+const wid=w=>'w-'+String(w).toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const wordsArr=()=>Object.values(S.words);
+const isDue=w=>(w.due||'')<=today();
+const has=w=>!!S.words[wid(w)];
+/* each person has a private dictionary: table "words", protected by row-level security */
+const wdoc=id=>({
+  set:async d=>{const {id:_,user_id:__,...row}=d;const {error}=await S.db.from('words').upsert({...row,id,user_id:S.uid});if(error)throw error},
+  update:async d=>{const {error}=await S.db.from('words').update(d).eq('user_id',S.uid).eq('id',id);if(error)throw error},
+  delete:async()=>{const {error}=await S.db.from('words').delete().eq('user_id',S.uid).eq('id',id);if(error)throw error}
+});
+/* server function for translation; the Claude key never reaches the browser */
+async function ai(body){
+  const {data,error}=await S.db.functions.invoke('ai',{body});
+  if(error){let code='failed';try{const j=await error.context.json();code=j.error||code}catch(e){}const err=new Error(code);err.code=code;throw err}
+  return data;
+}
+
+/* ---------- toast ---------- */
+let tt,undoFn;
+function toast(msg,undo){$('tmsg').textContent=msg;undoFn=undo;$('tundo').hidden=!undo;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),undo?6000:2500)}
+$('tundo').onclick=()=>{undoFn&&undoFn();$('toast').classList.remove('on')};
+
+/* ---------- header ---------- */
+function renderStats(){
+  const ws=wordsArr(),due=ws.filter(isDue).length;
+  $('stats').textContent=S.db&&S.uid?`${ws.length} words saved · ${due} to review`:'';
+  $('duen').hidden=!due;$('duen').textContent=due;
+}
+function renderSecs(){
+  const all=(S.arts||[]).length;
+  $('secs').innerHTML=`<button data-s="all" aria-current="${S.sec==='all'}">All${all?' · '+all:''}</button>`+SECS.map(s=>{const n=(S.arts||[]).filter(a=>a.section===s.id).length;return `<button data-s="${s.id}" aria-current="${s.id===S.sec}">${esc(s.n)}${n?' · '+n:''}</button>`}).join('');
+}
+$('secs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.sec=b.dataset.s;S.open=null;S.nav=false;try{localStorage.setItem('nn-sec',S.sec)}catch(e){}if(location.hash)location.hash='';renderSecs();setView('read')};
+window.addEventListener('hashchange',()=>{const id=location.hash.slice(1),a=(S.arts||[]).find(x=>x.id===id);if(a){S.open=id;setView('read')}else{S.open=null;S.sel=null;closeSheet();if(S.view==='read'){renderRead();window.scrollTo({top:0})}}});
+document.querySelector('#views nav').onclick=e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)};
+function setView(v){
+  S.view=v;closeSheet();
+  document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));
+  ['read','dict','ex'].forEach(id=>$(id).hidden=id!==v);
+  if(v==='read')renderRead();if(v==='dict')renderDict();if(v==='ex')renderEx();
+  window.scrollTo({top:0});
+}
+
+/* ---------- reading ---------- */
+const secArts=()=>(S.arts||[]).filter(a=>S.sec==='all'||a.section===S.sec).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.added||'').localeCompare(a.added||'')||String(a.title).localeCompare(String(b.title)));
+const curArt=()=>S.open?(S.arts||[]).find(a=>a.id===S.open)||null:null;
+function tokens(t){return t.split(/([A-Za-z][A-Za-z'’-]*[A-Za-z]|[A-Za-z])/).map((p,i)=>i%2?`<span class="w${has(p)?' known':''}">${esc(p)}</span>`:esc(p)).join('')}
+function paraHTML(text,gl){
+  let out='',pos=0;const low=text.toLowerCase();
+  while(pos<text.length){
+    let best=null;
+    gl.forEach((g,i)=>{if(!g.m)return;const k=low.indexOf(g.m.toLowerCase(),pos);if(k>=0&&(!best||k<best.k))best={k,i,g}});
+    if(!best){out+=tokens(text.slice(pos));break}
+    out+=tokens(text.slice(pos,best.k));
+    out+=`<span class="g${has(best.g.w)?' known':''}" data-g="${best.i}">${tokens(text.substr(best.k,best.g.m.length))}</span>`;
+    pos=best.k+best.g.m.length;
+  }
+  return out;
+}
+function renderList(){
+  const list=secArts(),sec=secOf(S.sec);
+  if(!list.length){$('read').innerHTML=`<div class="empty"><b>No news here yet</b>Ask Claude to “update the news” — it will find fresh stories and adapt them to B2.</div>`;return}
+  const days=[];list.forEach(a=>{const l=days[days.length-1];if(l&&l.d===a.date)l.items.push(a);else days.push({d:a.date,items:[a]})});
+  $('read').innerHTML=`<div class="feed" aria-label="${esc(sec?sec.n:'All news')}">${days.map(g=>`<h3 class="day">${esc(nice(g.d))}</h3><ul>${g.items.map(a=>`<li><button class="item" data-art="${esc(a.id)}">${cover(a,"thumb")}<span class="src">${esc(a.source||'')}</span><b>${esc(a.title)}</b><span class="lead">${esc(((a.paras||[])[0]||'').split(/(?<=[.!?])\s+/)[0])}</span></button>${tag(a.section)}</li>`).join('')}</ul>`).join('')}</div>`;
+}
+function renderRead(){
+  const el=$('read');
+  if(S.arts===null){return}
+  const a=curArt();
+  if(!a){renderList();return}
+  const gl=a.glossary||[];
+  const src=/^https:\/\//.test(a.url||'')?`<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.source||'Source')}</a>`:esc(a.source||'');
+  el.innerHTML=`<button class="back" data-back>← Back to news</button>
+  <div class="grid"><div>
+    <article id="art">
+      <div class="kick">${tag(a.section)}<span>Level ${esc(a.level||'B2')}</span></div>
+      ${cover(a,"hero")}
+      <h2>${esc(a.title)}</h2>
+      <div class="meta"><span>${esc(nice(a.date))}</span><span>Source: ${src}</span></div>
+      <p class="hint">Tap a word to translate it. If it is part of an expression (turn out, pull the plug), you get the whole expression. You can also widen the selection with “← word” and “word →”, or select several words.</p>
+      <div class="body">${(a.paras||[]).map(p=>`<p>${paraHTML(p,gl)}</p>`).join('')}</div>
+    </article>
+    <section class="tasks" id="tasks"></section>
+  </div>
+  <aside>
+    <h3>Key expressions</h3>
+    <ul class="gl">${gl.map((g,i)=>`<li><b>${esc(g.w)}</b><button class="add" data-add="${i}" ${has(g.w)?'disabled':''} aria-label="Add ${esc(g.w)} to dictionary">${has(g.w)?'Saved':'+ Save'}</button><small>${esc(g.ru)}</small></li>`).join('')}</ul>
+  </aside></div>`;
+  renderTasks(a);markSel();
+}
+const paras=()=>[...document.querySelectorAll('#art .body p')];
+const spansOf=pi=>{const p=paras()[pi];return p?[...p.querySelectorAll('.w')]:[]};
+function markSel(){
+  document.querySelectorAll('#art .w.sel').forEach(x=>x.classList.remove('sel'));
+  if(!S.sel)return;const ws=spansOf(S.sel.pi);
+  for(let i=S.sel.a;i<=S.sel.b;i++)ws[i]&&ws[i].classList.add('sel');
+}
+function selRaw(){
+  const ws=spansOf(S.sel.pi);if(!ws[S.sel.a]||!ws[S.sel.b])return '';
+  const r=document.createRange();r.setStartBefore(ws[S.sel.a]);r.setEndAfter(ws[S.sel.b]);
+  return r.toString().replace(/\s+/g,' ').trim();
+}
+function fitSel(phrase){
+  // stretch the highlighted range to the words of the expression found around the tapped word
+  if(!S.sel||!phrase)return;
+  const toks=phrase.toLowerCase().split(/\s+/).filter(Boolean);if(toks.length<2)return;
+  const ws=spansOf(S.sel.pi).map(x=>x.textContent.toLowerCase()),i=S.sel.a;
+  for(let s=Math.max(0,i-toks.length+1);s<=i;s++){
+    if(toks.every((t,k)=>ws[s+k]===t)){S.sel={pi:S.sel.pi,a:s,b:s+toks.length-1};markSel();return}
+  }
+}
+$('read').addEventListener('click',e=>{
+  const tg=e.target.closest('[data-sec]');if(tg){S.sec=tg.dataset.sec;S.open=null;S.nav=false;try{localStorage.setItem('nn-sec',S.sec)}catch(err){}if(location.hash)location.hash='';renderSecs();setView('read');return}
+  const ab=e.target.closest('[data-art]');if(ab){S.nav=true;S.sel=null;closeSheet();location.hash=ab.dataset.art;return}
+  if(e.target.closest('[data-back]')){if(S.nav){S.nav=false;history.back()}else location.hash='';return}
+  const a=curArt();if(!a)return;
+  const ad=e.target.closest('[data-add]');if(ad){const g=a.glossary[+ad.dataset.add];addWord({word:g.w,ru:g.ru,en:g.en,ex:findSent(a,g.m||g.w)},a);return}
+  const tb=e.target.closest('[data-t]');if(tb){answerTask(a,tb.dataset.t,+tb.dataset.i,+tb.dataset.j);return}
+  const w=e.target.closest('.w');if(!w)return;
+  const sl=window.getSelection&&getSelection().toString().trim();if(sl&&/\s/.test(sl))return;
+  const p=w.closest('p'),pi=paras().indexOf(p),ws=[...p.querySelectorAll('.w')],i=ws.indexOf(w);
+  const g=w.closest('.g');
+  if(g){
+    const gw=[...g.querySelectorAll('.w')];S.sel={pi,a:ws.indexOf(gw[0]),b:ws.indexOf(gw[gw.length-1])};S.tap={pi,i};markSel();
+    const it=a.glossary[+g.dataset.g];openSheet({word:it.w,ru:it.ru,en:it.en,ex:findSent(a,it.m||it.w),art:a,raw:w.textContent});return;
+  }
+  S.sel={pi,a:i,b:i};S.tap={pi,i};markSel();
+  lookup(w.textContent,a,true);
+});
+function findSent(a,word){
+  const lw=String(word).toLowerCase();
+  for(const p of a.paras||[]){for(const s of p.split(/(?<=[.!?])\s+/)){if(s.toLowerCase().includes(lw))return s}}
+  const first=lw.split(' ')[0];
+  for(const p of a.paras||[]){for(const s of p.split(/(?<=[.!?])\s+/)){if(s.toLowerCase().includes(first))return s}}
+  return '';
+}
+
+/* ---------- word sheet ---------- */
+let sheetData=null;
+function openSheet(d){
+  sheetData=d;const inDict=has(d.word);$('selbtn').hidden=true;
+  const ws=S.sel?spansOf(S.sel.pi):[];
+  const ext=S.sel&&ws.length?`<button class="btn ghost" id="sl" ${S.sel.a<=0?'disabled':''} aria-label="Add the word on the left">← word</button><button class="btn ghost" id="sr" ${S.sel.b>=ws.length-1?'disabled':''} aria-label="Add the word on the right">word →</button>`:'';
+  $('sheetin').innerHTML=`<div class="top"><div class="wd">${esc(d.word)}</div><button class="x" id="sx" aria-label="Close">×</button></div>
+   ${d.loading?`<p class="en">Translating…</p>`:d.manual?`<p class="en">Auto-translation is not available here. Type the translation yourself.</p><input id="sru" placeholder="Translation" aria-label="Translation">`:`<div class="ru">${esc(d.ru)}</div><p class="en">${esc(d.en||'')}</p>`}
+   ${d.error?`<p class="err">${esc(d.error)}</p>`:''}
+   ${d.phrase&&d.phrase.toLowerCase()!==d.word.toLowerCase()&&!d.loading?`<p class="en" style="margin-top:-6px">In the text: ${esc(d.phrase)}</p>`:''}
+   <div class="row"><button class="btn" id="sadd" ${inDict||d.loading?'disabled':''}>${inDict?'Saved':'Save to dictionary'}</button>${ext}${d.word.includes(' ')&&d.raw&&!d.raw.includes(' ')?`<button class="btn ghost" id="sone">Only “${esc(d.raw)}”</button>`:''}</div>`;
+  $('sheet').classList.add('open');
+  $('sx').onclick=closeSheet;
+  const ad=$('sadd');if(ad)ad.onclick=()=>{const ru=d.manual?($('sru').value.trim()):d.ru;addWord({word:d.word,ru,en:d.en||'',ex:d.ex||''},d.art);openSheet(sheetData)};
+  const one=$('sone');if(one)one.onclick=()=>{if(S.tap){S.sel={pi:S.tap.pi,a:S.tap.i,b:S.tap.i};markSel()}lookup(d.raw,d.art,false)};
+  const l=$('sl');if(l)l.onclick=()=>{S.sel.a--;markSel();lookup(selRaw(),d.art,false)};
+  const r=$('sr');if(r)r.onclick=()=>{S.sel.b++;markSel();lookup(selRaw(),d.art,false)};
+}
+function closeSheet(){$('sheet').classList.remove('open');sheetData=null;S.sel=null;markSel()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+/* select several words with the finger or mouse */
+let selT;
+document.addEventListener('selectionchange',()=>{clearTimeout(selT);selT=setTimeout(()=>{
+  const b=$('selbtn'),s=window.getSelection();const t=s?s.toString().replace(/\s+/g,' ').trim():'';
+  const inArt=s&&s.rangeCount&&$('art')&&$('art').contains(s.anchorNode);
+  if(inArt&&/[A-Za-z]/.test(t)&&/\s/.test(t)&&t.length<80){b.textContent=`Translate: “${t}”`;b.dataset.t=t;b.hidden=false}else b.hidden=true;
+},300)});
+$('selbtn').onclick=()=>{const t=$('selbtn').dataset.t;S.sel=null;markSel();try{getSelection().removeAllRanges()}catch(e){}lookup(t,curArt(),false)};
+
+async function lookup(raw,a,auto){
+  raw=String(raw||'').trim();if(!raw||!a)return;
+  const ex=findSent(a,raw),key=(auto?'a|':'m|')+raw.toLowerCase()+'|'+ex;
+  if(S.tcache[key]){const c=S.tcache[key];if(auto)fitSel(c.phrase);openSheet({...c,ex,art:a,raw});return}
+  openSheet({word:raw,loading:true,art:a,raw});
+  try{
+    const v=await ai({mode:'lookup',raw,sentence:ex,auto:!!auto});
+    const d={word:String(v.lemma||raw),phrase:String(v.phrase||raw),ru:String(v.ru||''),en:String(v.en||'')};
+    S.tcache[key]=d;
+    if(sheetData&&sheetData.loading&&sheetData.raw===raw){if(auto)fitSel(d.phrase);openSheet({...d,ex,art:a,raw})}
+  }catch(err){
+    if(sheetData&&sheetData.loading&&sheetData.raw===raw)openSheet({word:raw,manual:true,ex,art:a,raw,error:err&&err.code==='guest_limit'?'You have used today’s free translations. Sign in to keep translating.':err&&err.code==='rate_limited'?'You have reached today’s translation limit. Please come back tomorrow.':'Could not translate. Please try again.'});
+  }
+}
+
+/* ---------- dictionary ---------- */
+async function addWord(o,a){
+  if(!S.db||!S.uid){openAuth('Sign in to save words to your dictionary.');return}
+  const id=wid(o.word);if(S.words[id]){toast('Already saved');return}
+  const doc={word:o.word,ru:o.ru||'',en:o.en||'',ex:o.ex||'',art:a?a.id:'',title:a?a.title:'',added:today(),box:0,due:today()};
+  S.words[id]={id,...doc};refreshAfterWords();
+  try{await wdoc(id).set(doc);toast(`“${o.word}” saved`)}
+  catch(e){delete S.words[id];refreshAfterWords();toast('Not saved. Please try again')}
+}
+function refreshAfterWords(){
+  renderStats();
+  if(S.view==='read'){const y=window.scrollY;renderRead();window.scrollTo({top:y})}
+  if(S.view==='dict')renderDict();
+}
+function renderDict(){
+  const q=S.q.toLowerCase();
+  const list=wordsArr().filter(w=>!q||(w.word+' '+w.ru).toLowerCase().includes(q)).sort((a,b)=>(b.added||'').localeCompare(a.added||'')||a.word.localeCompare(b.word));
+  if(!wordsArr().length){$('dlist').innerHTML=`<li style="display:block;border:0"><div class="empty"><b>Your dictionary is empty</b>Open a story and tap a new word. It will appear here with an example from the text.</div></li>`;return}
+  $('dlist').innerHTML=list.map(w=>`<li data-id="${esc(w.id)}">
+    <div class="wd">${esc(w.word)}</div>
+    <div class="ru" data-ru>${esc(w.ru||'— no translation')}</div>
+    ${w.en?`<div class="en">${esc(w.en)}</div>`:''}
+    ${w.ex?`<div class="ex">${esc(w.ex)}</div>`:''}
+    <div class="lvl" title="How well you know it">${[1,2,3,4,5].map(i=>`<i class="${(w.box||0)>=i?'on':''}"></i>`).join('')}</div>
+    <div class="acts"><button class="add" data-edit>Edit</button><button class="add" data-del>Delete</button></div>
+  </li>`).join('')||`<li style="display:block;border:0;color:var(--mute);padding:16px 0">Nothing found</li>`;
+}
+$('q').addEventListener('input',e=>{S.q=e.target.value;renderDict()});
+$('dlist').addEventListener('click',async e=>{
+  const li=e.target.closest('li[data-id]');if(!li)return;const id=li.dataset.id,w=S.words[id];if(!w)return;
+  if(e.target.closest('[data-del]')){
+    const keep={...w};delete S.words[id];renderDict();renderStats();
+    try{await wdoc(id).delete()}catch(err){}
+    toast(`“${keep.word}” deleted`,async()=>{const {id:_,...d}=keep;S.words[id]=keep;renderDict();renderStats();try{await wdoc(id).set(d)}catch(err){}});
+  }
+  if(e.target.closest('[data-edit]')){
+    const ru=li.querySelector('[data-ru]');
+    ru.innerHTML=`<div class="row"><input id="ed-${esc(id)}" value="${esc(w.ru)}" aria-label="Translation"><button class="add" data-save>Save</button></div>`;
+    li.querySelector('input').focus();
+  }
+  if(e.target.closest('[data-save]')){
+    const v=li.querySelector('input').value.trim();w.ru=v;renderDict();
+    try{await wdoc(id).update({ru:v})}catch(err){toast('Not saved')}
+  }
+});
+
+/* ---------- exercises ---------- */
+function pool(){const ws=wordsArr(),due=ws.filter(isDue);return{list:due.length?shuffle(due):shuffle(ws),allDone:!due.length}}
+function distractors(right,field,n){
+  const all=[...wordsArr().map(w=>w[field]),...(S.arts||[]).flatMap(a=>(a.glossary||[]).map(g=>field==='word'?g.w:g.ru))];
+  return shuffle([...new Set(all.filter(x=>x&&x.toLowerCase()!==String(right).toLowerCase()))]).slice(0,n);
+}
+function renderEx(){
+  const ws=wordsArr();
+  document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',!!S.ex&&S.ex.mode===b.dataset.m));
+  if(!ws.length){$('exhead').textContent='Practice';$('modes').hidden=true;$('stage').innerHTML=`<div class="empty"><b>Add some words first</b>Exercises are built from your dictionary. Open a story, save a few new words and come back.</div>`;return}
+  $('modes').hidden=false;
+  const due=ws.filter(isDue).length;
+  $('exhead').textContent=due?`To review today: ${due}`:'All done for today. You can still practise any words';
+  if(!S.ex){$('stage').innerHTML='';return}
+  drawStage();
+}
+$('modes').onclick=e=>{const b=e.target.closest('.mode');if(!b)return;startEx(b.dataset.m)};
+function startEx(mode){
+  const {list}=pool();
+  if(mode==='pairs'){S.ex={mode,items:list.slice(0,5),i:0,ok:0,sel:null,done:{}, right:shuffle(list.slice(0,5))}}
+  else S.ex={mode,items:list.slice(0,10),i:0,ok:0,show:false,picked:null};
+  if(mode==='gap')S.ex.items.forEach(w=>w._opts=shuffle([w.word,...distractors(w.word,'word',3)]));
+  renderEx();
+}
+async function grade(w,ok){
+  const box=ok?Math.min((w.box||0)+1,5):0,due=ok?addDays(INT[box]):today();
+  w.box=box;w.due=due;renderStats();
+  try{await wdoc(w.id).update({box,due})}catch(e){}
+}
+function gapSentence(w){
+  const s=w.ex||'';if(!s)return null;
+  const esc2=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  let re=new RegExp('\\b'+esc2(w.word)+'\\w*','i');
+  if(re.test(s))return s.replace(re,'_____');
+  const first=w.word.split(' ')[0];if(first.length>2){re=new RegExp('\\b'+esc2(first.slice(0,Math.max(3,first.length-2)))+'\\w*','i');if(re.test(s))return s.replace(re,'_____')}
+  return null;
+}
+function drawStage(){
+  const X=S.ex,st=$('stage');
+  if(X.mode==='pairs'){
+    if(Object.keys(X.done).length===X.items.length){st.innerHTML=`<div class="card"><p class="res">All pairs matched</p><p class="en">Mistakes: ${X.err||0}</p><div class="row"><button class="btn" data-again>Again</button></div></div>`;return}
+    st.innerHTML=`<p class="hint">Tap a word, then its translation.</p><div class="pairs"><div>${X.items.map(w=>`<button class="opt ${X.done[w.id]?'done':''} ${X.sel===w.id?'sel':''}" data-l="${esc(w.id)}" ${X.done[w.id]?'disabled':''}>${esc(w.word)}</button>`).join('')}</div><div>${X.right.map(w=>`<button class="opt ${X.done[w.id]?'done':''}" data-r="${esc(w.id)}" ${X.done[w.id]?'disabled':''}>${esc(w.ru||'—')}</button>`).join('')}</div></div>`;
+    return;
+  }
+  if(X.i>=X.items.length){st.innerHTML=`<div class="card"><p class="res">Done: ${X.ok} of ${X.items.length}</p><p class="en">Words you missed come back today; the rest come back in a few days.</p><div class="row"><button class="btn" data-again>Again</button></div></div>`;return}
+  const w=X.items[X.i],bar=`<div class="prog"><i style="width:${X.i/X.items.length*100}%"></i></div>`;
+  if(X.mode==='flash'){
+    const sent=w.ex?esc(w.ex).replace(new RegExp('('+w.word.split(' ')[0].replace(/[^A-Za-z'-]/g,'')+'\\w*)','i'),'<mark>$1</mark>'):'';
+    st.innerHTML=bar+`<div class="card"><p class="big">${esc(w.word)}</p>${sent?`<p class="sent">${sent}</p>`:''}
+      ${X.show?`<div class="ans"><b>${esc(w.ru||'—')}</b>${w.en?`<div class="en">${esc(w.en)}</div>`:''}</div><div class="row"><button class="btn" data-k="1">I knew it</button><button class="btn ghost" data-k="0">I didn’t</button></div>`:`<button class="btn" data-show>Show translation</button>`}</div>`;
+  }
+  if(X.mode==='gap'){
+    const s=gapSentence(w);
+    const ask=s?`<p class="sent">${esc(s)}</p><p class="hint">Hint: ${esc(w.ru||w.en)}</p>`:`<p class="sent">Which word means: <b>${esc(w.en||w.ru)}</b>?</p>`;
+    st.innerHTML=bar+`<div class="card">${ask}<div class="opts">${w._opts.map(o=>{let c='';if(X.picked!==null){if(o===w.word)c='right';else if(o===X.picked)c='wrong'}return `<button class="opt ${c}" data-o="${esc(o)}" ${X.picked!==null?'disabled':''}>${esc(o)}</button>`}).join('')}</div>${X.picked!==null?`<div class="row" style="margin-top:16px"><button class="btn" data-next>Next</button></div>`:''}</div>`;
+  }
+}
+$('stage').addEventListener('click',e=>{
+  const X=S.ex;if(!X)return;const t=e.target;
+  if(t.closest('[data-again]')){startEx(X.mode);return}
+  if(X.mode==='flash'){
+    if(t.closest('[data-show]')){X.show=true;drawStage();return}
+    const k=t.closest('[data-k]');if(k){const ok=k.dataset.k==='1';if(ok)X.ok++;grade(X.items[X.i],ok);X.i++;X.show=false;drawStage()}
+  }
+  if(X.mode==='gap'){
+    const o=t.closest('[data-o]');if(o&&X.picked===null){X.picked=o.dataset.o;const w=X.items[X.i],ok=X.picked===w.word;if(ok)X.ok++;grade(w,ok);drawStage();return}
+    if(t.closest('[data-next]')){X.i++;X.picked=null;drawStage()}
+  }
+  if(X.mode==='pairs'){
+    const l=t.closest('[data-l]');if(l){X.sel=l.dataset.l;drawStage();return}
+    const r=t.closest('[data-r]');if(r&&X.sel){const w=S.words[X.sel];if(r.dataset.r===X.sel){X.done[X.sel]=1;grade(w,true)}else{X.err=(X.err||0)+1;grade(w,false);r.classList.add('wrong');setTimeout(()=>r.classList.remove('wrong'),500);X.sel=null;return}X.sel=null;drawStage()}
+  }
+});
+
+/* ---------- tasks under the story: questions, true or false, words in context ---------- */
+function tasksOf(a){
+  const T=a.tasks&&typeof a.tasks==='object'?a.tasks:{};
+  const quiz=(Array.isArray(T.quiz)?T.quiz:[]).filter(x=>x&&x.q&&Array.isArray(x.o)&&x.o.length>1&&Number.isInteger(x.a)&&x.a>=0&&x.a<x.o.length);
+  const tf=(Array.isArray(T.tf)?T.tf:[]).filter(x=>x&&x.s&&typeof x.a==='boolean');
+  return {quiz,tf};
+}
+function wordAt(low,lm){ // position of a whole word or phrase, not part of a longer word
+  let k=-1;
+  while((k=low.indexOf(lm,k+1))>=0){if(!/[a-z]/.test(low[k-1]||'')&&!/[a-z]/.test(low[k+lm.length]||''))return k}
+  return -1;
+}
+function gapItems(a){
+  const gl=shuffle((a.glossary||[]).filter(g=>g&&g.m)),used=new Set(),out=[];
+  for(const g of gl){
+    if(out.length>=4)break;
+    const lm=g.m.toLowerCase();let hit=null;
+    for(const p of a.paras||[]){for(const s of p.split(/(?<=[.!?])\s+/)){const k=wordAt(s.toLowerCase(),lm);if(k>=0&&!used.has(s)){hit={s,k};break}}if(hit)break}
+    if(!hit)continue;used.add(hit.s);
+    const ans=hit.s.substr(hit.k,g.m.length),cap=/^[A-Z]/.test(ans)&&hit.k===0;
+    const others=shuffle([...new Set(gl.filter(x=>x.m.toLowerCase()!==lm).map(x=>x.m.toLowerCase()))]).slice(0,3).map(x=>cap?x[0].toUpperCase()+x.slice(1):x);
+    if(others.length<2)continue;
+    out.push({before:hit.s.slice(0,hit.k),after:hit.s.slice(hit.k+g.m.length),ans,o:shuffle([ans,...others]),ru:g.ru||''});
+  }
+  return out;
+}
+function tkOf(a){return S.tk[a.id]||(S.tk[a.id]={q:{},t:{},g:{},gap:gapItems(a)})}
+function scoreLine(items,ans,ok){
+  if(Object.keys(ans).length<items.length)return '';
+  const n=items.filter((x,i)=>ok(x,ans[i])).length;
+  return `<p class="score">${n} of ${items.length} right${n===items.length?' — well done!':''}</p>`;
+}
+function optCls(p,j,right){return p===undefined?'':j===right?' right':j===p?' wrong':''}
+function renderTasks(a){
+  const el=$('tasks');if(!el)return;
+  const st=tkOf(a),{quiz,tf}=tasksOf(a),gap=st.gap,out=[];let n=0;
+  if(quiz.length){n++;out.push(`<div class="task"><h4>${n}. Check your understanding</h4><p class="hint">Choose the right answer.</p>
+    ${quiz.map((x,i)=>{const p=st.q[i];return `<div class="ti"><p class="tq">${esc(x.q)}</p><div class="opts">${x.o.map((o,j)=>`<button class="opt${optCls(p,j,x.a)}" data-t="q" data-i="${i}" data-j="${j}" ${p===undefined?'':'disabled'}>${esc(o)}</button>`).join('')}</div></div>`}).join('')}
+    ${scoreLine(quiz,st.q,(x,v)=>v===x.a)}</div>`)}
+  if(tf.length){n++;out.push(`<div class="task"><h4>${n}. True or false?</h4><p class="hint">Think about what the story says, then choose.</p>
+    ${tf.map((x,i)=>{const p=st.t[i],r=x.a?1:0;return `<div class="ti"><p class="tq">${esc(x.s)}</p><div class="tf">${[1,0].map(j=>`<button class="opt${optCls(p,j,r)}" data-t="t" data-i="${i}" data-j="${j}" ${p===undefined?'':'disabled'}>${j?'True':'False'}</button>`).join('')}</div>${p===undefined?'':`<p class="why">${p===r?'<b>Right.</b>':'<b class="no">Not quite.</b>'} ${x.a?'True':'False'}: ${esc(x.why||'')}</p>`}</div>`}).join('')}
+    ${scoreLine(tf,st.t,(x,v)=>v===(x.a?1:0))}</div>`)}
+  if(gap.length){n++;out.push(`<div class="task"><h4>${n}. Use the words</h4><p class="hint">Fill the gap with an expression from the story.</p>
+    ${gap.map((x,i)=>{const p=st.g[i],r=x.o.indexOf(x.ans);return `<div class="ti"><p class="tq">${esc(x.before)}${p===undefined?'_____':`<mark>${esc(x.ans)}</mark>`}${esc(x.after)}</p>${p===undefined&&x.ru?`<p class="hint" style="margin:0 0 8px">Hint: ${esc(x.ru)}</p>`:''}<div class="opts">${x.o.map((o,j)=>`<button class="opt${optCls(p,j,r)}" data-t="g" data-i="${i}" data-j="${j}" ${p===undefined?'':'disabled'}>${esc(o)}</button>`).join('')}</div></div>`}).join('')}
+    ${scoreLine(gap,st.g,(x,v)=>x.o[v]===x.ans)}</div>`)}
+  el.innerHTML=out.length?`<h3>Tasks</h3>${out.join('')}`:'';
+}
+function answerTask(a,t,i,j){
+  const st=tkOf(a),m=t==='q'?st.q:t==='t'?st.t:st.g;
+  if(m[i]!==undefined||!Number.isInteger(i)||!Number.isInteger(j))return;
+  m[i]=j;renderTasks(a);
+}
+
+/* ---------- sign in ---------- */
+let authMode='in';
+function setAuthMode(m){
+  authMode=m;
+  const t={in:['Sign in','Sign in','Create an account'],up:['Create an account','Create account','I already have an account'],reset:['Reset password','Send reset link','Back to sign in']}[m];
+  $('authh').textContent=t[0];$('ago').textContent=t[1];$('aswitch').textContent=t[2];
+  $('apwl').hidden=m==='reset';$('aforgot').hidden=m!=='in';
+  $('apw').autocomplete=m==='up'?'new-password':'current-password';
+  $('amsg').textContent='';$('amsg').className='msg';
+}
+function openAuth(why){
+  setAuthMode('in');$('authsub').textContent=why||'Your dictionary and practice are saved to your account.';
+  closeSheet();$('auth').showModal();$('aemail').focus();
+}
+window.openAuth=openAuth;
+const amsg=(t,err)=>{$('amsg').textContent=t;$('amsg').className='msg'+(err?' err':'')};
+$('aswitch').onclick=()=>setAuthMode(authMode==='in'?'up':'in');
+$('aforgot').onclick=()=>setAuthMode('reset');
+$('aclose').onclick=()=>$('auth').close();
+$('authf').onsubmit=async ev=>{
+  ev.preventDefault();
+  const email=$('aemail').value.trim(),password=$('apw').value;
+  if(!/^\S+@\S+\.\S+$/.test(email)){amsg('Enter your email.',true);return}
+  if(authMode!=='reset'&&password.length<8){amsg('The password needs at least 8 characters.',true);return}
+  $('ago').disabled=true;amsg('One moment…');
+  try{
+    const redirect=location.origin+location.pathname;
+    if(authMode==='in'){
+      const {error}=await S.db.auth.signInWithPassword({email,password});
+      if(error)throw error;$('auth').close();
+    }else if(authMode==='up'){
+      const {data,error}=await S.db.auth.signUp({email,password,options:{emailRedirectTo:redirect}});
+      if(error)throw error;
+      if(data.session)$('auth').close();else amsg('Check your email and open the link to confirm your account.');
+    }else{
+      const {error}=await S.db.auth.resetPasswordForEmail(email,{redirectTo:redirect});
+      if(error)throw error;amsg('If this email has an account, a reset link is on its way.');
+    }
+  }catch(e){
+    const m=String(e&&e.message||'');
+    amsg(/invalid login/i.test(m)?'Wrong email or password.':/already registered/i.test(m)?'This email already has an account. Sign in instead.':m||'Something went wrong. Please try again.',true);
+  }finally{$('ago').disabled=false}
+};
+$('acctbtn').onclick=async()=>{
+  if(!S.uid){openAuth();return}
+  if(confirm('Sign out?')){await S.db.auth.signOut()}
+};
+
+/* ---------- data ---------- */
+async function loadArts(){
+  const {data,error}=await S.db.from('articles').select('*').order('date',{ascending:false}).order('added',{ascending:false});
+  if(error)throw error;
+  S.arts=data.map(a=>({...a,date:String(a.date).slice(0,10)}));
+  if(!S.booted){S.booted=true;const id=location.hash.slice(1);if(S.arts.some(x=>x.id===id))S.open=id}
+  renderSecs();if(S.view==='read')renderRead();
+}
+async function loadWords(){
+  if(!S.uid){S.words={};return}
+  const {data,error}=await S.db.from('words').select('id,word,ru,en,ex,art,title,added,box,due').eq('user_id',S.uid);
+  if(error)return;
+  const m={};data.forEach(w=>{m[w.id]={...w,added:String(w.added).slice(0,10),due:String(w.due).slice(0,10)}});S.words=m;
+}
+function afterWords(){
+  renderStats();
+  if(S.view==='read'&&S.arts)refreshAfterWords();
+  if(S.view==='dict')renderDict();
+  if(S.view==='ex'&&!S.ex)renderEx();
+}
+async function onUser(session){
+  const uid=session&&session.user?session.user.id:null;
+  const changed=uid!==S.uid;
+  S.uid=uid;S.sample=!!uid;
+  $('acctbtn').hidden=false;
+  $('acctbtn').textContent=uid?'Sign out':'Sign in';
+  $('acctbtn').title=uid?(session.user.email||''):'';
+  if(!changed&&S.booted){renderStats();return}
+  S.words={};S.tcache={};
+  await loadWords();afterWords();
+  if(S.view==='read'&&S.arts)renderRead();
+}
+
+/* ---------- boot ---------- */
+renderSecs();
+(async()=>{
+  const cfg=window.NEWS_CONFIG||{};
+  if(!window.supabase||!cfg.supabaseUrl||!cfg.supabaseAnonKey){
+    $('read').innerHTML=`<div class="empty"><b>The site is not set up yet</b>Fill in config.js with the project address and public key.</div>`;$('stats').textContent='';return;
+  }
+  S.db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,cfg.authStorageKey?{auth:{storageKey:cfg.authStorageKey}}:{});
+  try{await loadArts()}catch(e){$('read').innerHTML=`<div class="empty"><b>The news did not load</b>Check your connection and reload the page.</div>`}
+  const {data:{session}}=await S.db.auth.getSession();
+  await onUser(session);
+  S.db.auth.onAuthStateChange((ev,s)=>{
+    if(ev==='PASSWORD_RECOVERY'){
+      const pw=prompt('Choose a new password (at least 8 characters):');
+      if(pw&&pw.length>=8)S.db.auth.updateUser({password:pw}).then(({error})=>toast(error?'Password not changed':'Password changed'));
+    }
+    setTimeout(()=>onUser(s),0);
+  });
+  // fresh news when the tab comes back after a while
+  let last=Date.now();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-last>10*60*1000){last=Date.now();loadArts().catch(()=>{})}});
+})();
+}
+</script>
+</body>
+</html>
