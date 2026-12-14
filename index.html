@@ -96,6 +96,7 @@ aside h3,section h3{font:700 20px/1.2 Newsreader,Georgia,serif;margin:0 0 12px}
 .tf{display:flex;gap:10px}.tf .opt{flex:1;max-width:170px;text-align:center}
 .why{font-size:15px;margin:8px 0 0;color:var(--mute)}.why b{color:var(--ok)}.why b.no{color:var(--acc)}
 .score{font-weight:700;margin:0}
+.kw{font-weight:inherit;background:var(--okbg);border-radius:3px;padding:0 2px}
 .btn{min-height:48px;padding:0 18px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:600}
 .btn.ghost{background:var(--soft);color:var(--ink)}
 .btn[disabled]{opacity:.5;cursor:default}
@@ -606,12 +607,19 @@ $('stage').addEventListener('click',e=>{
   }
 });
 
-/* ---------- tasks under the story: questions, true or false, words in context ---------- */
+/* ---------- tasks under the story: questions, true or false, think about it (old stories without it: words in context) ---------- */
 function tasksOf(a){
   const T=a.tasks&&typeof a.tasks==='object'?a.tasks:{};
   const quiz=(Array.isArray(T.quiz)?T.quiz:[]).filter(x=>x&&x.q&&Array.isArray(x.o)&&x.o.length>1&&Number.isInteger(x.a)&&x.a>=0&&x.a<x.o.length);
   const tf=(Array.isArray(T.tf)?T.tf:[]).filter(x=>x&&x.s&&typeof x.a==='boolean');
-  return {quiz,tf};
+  const think=(Array.isArray(T.think)?T.think:[]).filter(x=>x&&x.q&&Array.isArray(x.o)&&x.o.length>1&&Number.isInteger(x.a)&&x.a>=0&&x.a<x.o.length);
+  return {quiz,tf,think};
+}
+function hl(text,a){ // mark words and expressions from the story's glossary
+  let h=esc(text);
+  const ms=[...new Set((a.glossary||[]).map(g=>g&&g.m).filter(m=>m&&m.length>2))].sort((x,y)=>y.length-x.length);
+  for(const m of ms){const re=new RegExp('(^|[^A-Za-z>])('+esc(m).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?![A-Za-z])','gi');h=h.replace(re,'$1<b class="kw">$2</b>')}
+  return h;
 }
 function wordAt(low,lm){ // position of a whole word or phrase, not part of a longer word
   let k=-1;
@@ -632,7 +640,7 @@ function gapItems(a){
   }
   return out;
 }
-function tkOf(a){return S.tk[a.id]||(S.tk[a.id]={q:{},t:{},g:{},gap:gapItems(a)})}
+function tkOf(a){return S.tk[a.id]||(S.tk[a.id]={q:{},t:{},g:{},h:{},gap:gapItems(a)})}
 function scoreLine(items,ans,ok){
   if(Object.keys(ans).length<items.length)return '';
   const n=items.filter((x,i)=>ok(x,ans[i])).length;
@@ -641,20 +649,23 @@ function scoreLine(items,ans,ok){
 function optCls(p,j,right){return p===undefined?'':j===right?' right':j===p?' wrong':''}
 function renderTasks(a){
   const el=$('tasks');if(!el)return;
-  const st=tkOf(a),{quiz,tf}=tasksOf(a),gap=st.gap,out=[];let n=0;
+  const st=tkOf(a),{quiz,tf,think}=tasksOf(a),gap=think.length?[]:st.gap,out=[];let n=0;
   if(quiz.length){n++;out.push(`<div class="task"><h4>${n}. Check your understanding</h4><p class="hint">Choose the right answer.</p>
     ${quiz.map((x,i)=>{const p=st.q[i];return `<div class="ti"><p class="tq">${esc(x.q)}</p><div class="opts">${x.o.map((o,j)=>`<button class="opt${optCls(p,j,x.a)}" data-t="q" data-i="${i}" data-j="${j}" ${p===undefined?'':'disabled'}>${esc(o)}</button>`).join('')}</div></div>`}).join('')}
     ${scoreLine(quiz,st.q,(x,v)=>v===x.a)}</div>`)}
   if(tf.length){n++;out.push(`<div class="task"><h4>${n}. True or false?</h4><p class="hint">Think about what the story says, then choose.</p>
     ${tf.map((x,i)=>{const p=st.t[i],r=x.a?1:0;return `<div class="ti"><p class="tq">${esc(x.s)}</p><div class="tf">${[1,0].map(j=>`<button class="opt${optCls(p,j,r)}" data-t="t" data-i="${i}" data-j="${j}" ${p===undefined?'':'disabled'}>${j?'True':'False'}</button>`).join('')}</div>${p===undefined?'':`<p class="why">${p===r?'<b>Right.</b>':'<b class="no">Not quite.</b>'} ${x.a?'True':'False'}: ${esc(x.why||'')}</p>`}</div>`}).join('')}
     ${scoreLine(tf,st.t,(x,v)=>v===(x.a?1:0))}</div>`)}
+  if(think.length){n++;out.push(`<div class="task"><h4>${n}. Think about it</h4><p class="hint">The answer is not written word for word: think about what the story means. Highlighted words are from the story.</p>
+    ${think.map((x,i)=>{const p=st.h[i];return `<div class="ti"><p class="tq">${hl(x.q,a)}</p><div class="opts">${x.o.map((o,j)=>`<button class="opt${optCls(p,j,x.a)}" data-t="h" data-i="${i}" data-j="${j}" ${p===undefined?'':'disabled'}>${hl(o,a)}</button>`).join('')}</div>${p===undefined||!x.why?'':`<p class="why">${p===x.a?'<b>Right.</b>':'<b class="no">Not quite.</b>'} ${esc(x.why)}</p>`}</div>`}).join('')}
+    ${scoreLine(think,st.h,(x,v)=>v===x.a)}</div>`)}
   if(gap.length){n++;out.push(`<div class="task"><h4>${n}. Use the words</h4><p class="hint">Fill the gap with an expression from the story.</p>
     ${gap.map((x,i)=>{const p=st.g[i],r=x.o.indexOf(x.ans);return `<div class="ti"><p class="tq">${esc(x.before)}${p===undefined?'_____':`<mark>${esc(x.ans)}</mark>`}${esc(x.after)}</p>${p===undefined&&x.ru?`<p class="hint" style="margin:0 0 8px">Hint: ${esc(x.ru)}</p>`:''}<div class="opts">${x.o.map((o,j)=>`<button class="opt${optCls(p,j,r)}" data-t="g" data-i="${i}" data-j="${j}" ${p===undefined?'':'disabled'}>${esc(o)}</button>`).join('')}</div></div>`}).join('')}
     ${scoreLine(gap,st.g,(x,v)=>x.o[v]===x.ans)}</div>`)}
   el.innerHTML=out.length?`<h3>Tasks</h3>${out.join('')}`:'';
 }
 function answerTask(a,t,i,j){
-  const st=tkOf(a),m=t==='q'?st.q:t==='t'?st.t:st.g;
+  const st=tkOf(a),m=t==='q'?st.q:t==='t'?st.t:t==='h'?st.h:st.g;
   if(m[i]!==undefined||!Number.isInteger(i)||!Number.isInteger(j))return;
   m[i]=j;renderTasks(a);
 }
