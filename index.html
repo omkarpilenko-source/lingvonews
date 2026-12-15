@@ -294,7 +294,7 @@ function cover(a,cls){
   return `<div class="cov ${cls}" aria-hidden="true">${f(p,'c'+(++gidN))}</div>`;
 }
 const INT=[0,1,3,7,14,30];
-const S={uid:null,open:null,nav:false,booted:false,sel:null,tap:null,sec:'all',view:'read',arts:null,words:{},cur:{},tk:{},db:null,sample:null,ex:null,tcache:{},q:''};
+const S={uid:null,open:null,nav:false,booted:false,sel:null,tap:null,sec:'all',view:'read',arts:null,words:{},cur:{},tk:{},db:null,sample:null,ex:null,tcache:{},dict:{},q:''};
 try{const s=localStorage.getItem('nn-sec');if(s==='all'||SECS.some(x=>x.id===s))S.sec=s}catch(e){}
 
 const $=id=>document.getElementById(id);
@@ -317,7 +317,7 @@ const wdoc=id=>({
 });
 /* server function for translation; the Claude key never reaches the browser */
 async function ai(body){
-  const {data,error}=await S.db.functions.invoke('ai',{body});
+  const {data,error}=await S.db.functions.invoke('ai',{body,region:'us-east-1'}); // next to the database: fewer trips over the ocean
   if(error){let code='failed';try{const j=await error.context.json();code=j.error||code}catch(e){}const err=new Error(code);err.code=code;throw err}
   return data;
 }
@@ -337,8 +337,13 @@ function renderSecs(){
   const all=(S.arts||[]).length;
   $('secs').innerHTML=`<button data-s="all" aria-current="${S.sec==='all'}">All${all?' · '+all:''}</button>`+SECS.map(s=>{const n=(S.arts||[]).filter(a=>a.section===s.id).length;return `<button data-s="${s.id}" aria-current="${s.id===S.sec}">${esc(s.n)}${n?' · '+n:''}</button>`}).join('');
 }
-$('secs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.sec=b.dataset.s;S.open=null;S.nav=false;try{localStorage.setItem('nn-sec',S.sec)}catch(e){}if(location.hash)location.hash='';renderSecs();setView('read')};
-window.addEventListener('hashchange',()=>{const id=location.hash.slice(1),a=(S.arts||[]).find(x=>x.id===id);if(a){S.open=id;setView('read')}else{S.open=null;S.sel=null;closeSheet();if(S.view==='read'){renderRead();window.scrollTo({top:0})}}});
+$('secs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.sec=b.dataset.s;S.open=null;S.nav=false;try{localStorage.setItem('nn-sec',S.sec)}catch(e){}goList();renderSecs();setView('read')};
+// The list lives at the clean address, without a trailing '#'.
+const cleanUrl=()=>location.pathname+location.search;
+function dropEmptyHash(){if(!location.hash&&location.href.endsWith('#'))history.replaceState(history.state,'',cleanUrl())}
+function goList(){if(location.hash){history.pushState(null,'',cleanUrl());route()}}
+function route(){dropEmptyHash();const id=location.hash.slice(1),a=(S.arts||[]).find(x=>x.id===id);if(a){S.open=id;setView('read')}else{S.open=null;S.sel=null;closeSheet();if(S.view==='read'){renderRead();window.scrollTo({top:0})}}}
+window.addEventListener('hashchange',route);
 document.querySelector('#views nav').onclick=e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)};
 function setView(v){
   S.view=v;closeSheet();
@@ -351,7 +356,9 @@ function setView(v){
 /* ---------- reading ---------- */
 const secArts=()=>(S.arts||[]).filter(a=>S.sec==='all'||a.section===S.sec).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.added||'').localeCompare(a.added||'')||String(a.title).localeCompare(String(b.title)));
 const curArt=()=>S.open?(S.arts||[]).find(a=>a.id===S.open)||null:null;
-function tokens(t){return t.split(/([A-Za-z][A-Za-z'’-]*[A-Za-z]|[A-Za-z])/).map((p,i)=>i%2?`<span class="w${has(p)?' known':''}">${esc(p)}</span>`:esc(p)).join('')}
+// Must stay the same as WORD in the server function: ready translations point at words by their number.
+const WORD="[A-Za-z][A-Za-z'’-]*[A-Za-z]|[A-Za-z]";
+function tokens(t){return t.split(new RegExp(`(${WORD})`)).map((p,i)=>i%2?`<span class="w${has(p)?' known':''}">${esc(p)}</span>`:esc(p)).join('')}
 function paraHTML(text,gl){
   let out='',pos=0;const low=text.toLowerCase();
   while(pos<text.length){
@@ -382,10 +389,10 @@ function renderRead(){
     <article id="art">
       <div class="kick">${tag(a.section)}<span>Level ${esc(a.level||'B2')}</span></div>
       ${cover(a,"hero")}
-      <h2>${esc(a.title)}</h2>
+      <h2 data-b>${tokens(a.title||'')}</h2>
       <div class="meta"><span>${esc(nice(a.date))}</span><span>Source: ${src}</span></div>
-      <p class="hint">Tap a word to translate it. If it is part of an expression (turn out, pull the plug), you get the whole expression. You can also widen the selection with “← word” and “word →”, or select several words.</p>
-      <div class="body">${(a.paras||[]).map(p=>`<p>${paraHTML(p,gl)}</p>`).join('')}</div>
+      <p class="hint">Tap a word to translate it together with its phrase. You can also widen the selection with “← word” and “word →”, or select several words.</p>
+      <div class="body">${(a.paras||[]).map(p=>`<p data-b>${paraHTML(p,gl)}</p>`).join('')}</div>
     </article>
     <section class="tasks" id="tasks"></section>
   </div>
@@ -393,10 +400,56 @@ function renderRead(){
     <h3>Key expressions</h3>
     <ul class="gl">${gl.map((g,i)=>`<li><b>${esc(g.w)}</b><button class="add" data-add="${i}" ${has(g.w)?'disabled':''} aria-label="Add ${esc(g.w)} to dictionary">${has(g.w)?'Saved':'+ Save'}</button><small>${esc(g.ru)}</small></li>`).join('')}</ul>
   </aside></div>`;
-  renderTasks(a);markSel();
+  renderTasks(a);markSel();loadDict(a.id);
 }
-const paras=()=>[...document.querySelectorAll('#art .body p')];
+const paras=()=>[...document.querySelectorAll('#art [data-b]')];
 const spansOf=pi=>{const p=paras()[pi];return p?[...p.querySelectorAll('.w')]:[]};
+/* ready translations of every word of the story, made once by the server */
+async function readDict(id){
+  const {data,error}=await S.db.from('article_dict').select('dict').eq('article_id',id).maybeSingle();
+  if(error)throw error;
+  return data&&data.dict||null;
+}
+async function loadDict(id){
+  if(S.dict[id]!==undefined)return;
+  S.dict[id]=null; // until it is ready, words are translated one by one
+  try{
+    S.dict[id]=await readDict(id);
+    if(S.dict[id])return;
+    await ai({mode:'prepare',id});
+    for(const s of [10,10,20,40]){
+      await new Promise(ok=>setTimeout(ok,s*1000));
+      if(S.dict[id]=await readDict(id))return;
+    }
+  }catch(e){}
+  delete S.dict[id];
+}
+/* new stories: ask the server to prepare them as soon as anyone opens the site */
+async function prepareNew(){
+  try{
+    const {data,error}=await S.db.from('article_dict').select('article_id').not('dict','is',null);
+    if(error)return;
+    const done=new Set(data.map(x=>x.article_id));
+    for(const a of S.arts.filter(a=>!done.has(a.id)).slice(0,5))await ai({mode:'prepare',id:a.id});
+  }catch(e){}
+}
+const blockText=(a,pi)=>pi?(a.paras||[])[pi-1]||'':a.title||'';
+const offsets=pi=>{let n=0;const p=paras()[pi],m=new Map();const walk=x=>{for(const c of x.childNodes){if(c.nodeType===3)n+=c.length;else{if(c.classList.contains('w'))m.set(c,n);walk(c)}}};if(p)walk(p);return spansOf(pi).map(x=>m.get(x))};
+function sentAt(a,pi,i){
+  const at=offsets(pi)[i];let pos=0;
+  for(const s of blockText(a,pi).split(/(?<=[.!?])(\s+)/)){pos+=s.length;if(at<pos)return s}
+  return blockText(a,pi);
+}
+function dictHit(a,pi,i){
+  const d=S.dict[a.id],list=d&&d.b&&d.b[pi];if(!list)return null;
+  const src=[...blockText(a,pi).matchAll(new RegExp(WORD,'g'))].map(m=>[m.index,m.index+m[0].length]),off=offsets(pi);
+  const k=src.findIndex(([x,y])=>off[i]>=x&&off[i]<y),e=list.find(e=>e[0].includes(k))||list.find(e=>k>e[0][0]&&k<e[0][e[0].length-1]); // some phrases list only their first and last word
+  if(!e)return null;
+  const from=src[Math.min(...e[0])][0],to=src[Math.max(...e[0])][1];
+  const inside=off.map((o,j)=>o>=from&&o<to?j:-1).filter(j=>j>=0);
+  return {a:inside[0],b:inside[inside.length-1],word:e[1],ru:e[2],en:e[3]};
+}
+const glNote=(a,i)=>{const d=S.dict[a.id];return d&&d.g&&d.g[i]||''};
 function markSel(){
   document.querySelectorAll('#art .w.sel').forEach(x=>x.classList.remove('sel'));
   if(!S.sel)return;const ws=spansOf(S.sel.pi);
@@ -417,28 +470,31 @@ function fitSel(phrase){
   }
 }
 $('read').addEventListener('click',e=>{
-  const tg=e.target.closest('[data-sec]');if(tg){S.sec=tg.dataset.sec;S.open=null;S.nav=false;try{localStorage.setItem('nn-sec',S.sec)}catch(err){}if(location.hash)location.hash='';renderSecs();setView('read');return}
+  const tg=e.target.closest('[data-sec]');if(tg){S.sec=tg.dataset.sec;S.open=null;S.nav=false;try{localStorage.setItem('nn-sec',S.sec)}catch(err){}goList();renderSecs();setView('read');return}
   const ab=e.target.closest('[data-art]');if(ab){S.nav=true;S.sel=null;closeSheet();location.hash=ab.dataset.art;return}
-  if(e.target.closest('[data-back]')){if(S.nav){S.nav=false;history.back()}else location.hash='';return}
+  if(e.target.closest('[data-back]')){if(S.nav){S.nav=false;history.back()}else goList();return}
   const a=curArt();if(!a)return;
-  const ad=e.target.closest('[data-add]');if(ad){const g=a.glossary[+ad.dataset.add];addWord({word:g.w,ru:g.ru,en:g.en,ex:findSent(a,g.m||g.w)},a);return}
+  const ad=e.target.closest('[data-add]');if(ad){const g=a.glossary[+ad.dataset.add];addWord({word:g.w,ru:g.ru,en:glNote(a,+ad.dataset.add),ex:findSent(a,g.m||g.w)},a);return}
   const tb=e.target.closest('[data-t]');if(tb){answerTask(a,tb.dataset.t,+tb.dataset.i,+tb.dataset.j);return}
   const w=e.target.closest('.w');if(!w)return;
   const sl=window.getSelection&&getSelection().toString().trim();if(sl&&/\s/.test(sl))return;
-  const p=w.closest('p'),pi=paras().indexOf(p),ws=[...p.querySelectorAll('.w')],i=ws.indexOf(w);
-  const g=w.closest('.g');
-  if(g){
+  const p=w.closest('[data-b]'),pi=paras().indexOf(p),ws=[...p.querySelectorAll('.w')],i=ws.indexOf(w);
+  const g=w.closest('.g'),ex=sentAt(a,pi,i),hit=dictHit(a,pi,i);
+  // a key expression of one word ("detain") still opens inside its phrase
+  if(g&&!(hit&&hit.word.includes(' ')&&!a.glossary[+g.dataset.g].w.includes(' '))){
     const gw=[...g.querySelectorAll('.w')];S.sel={pi,a:ws.indexOf(gw[0]),b:ws.indexOf(gw[gw.length-1])};S.tap={pi,i};markSel();
-    const it=a.glossary[+g.dataset.g];openSheet({word:it.w,ru:it.ru,en:it.en,ex:findSent(a,it.m||it.w),art:a,raw:w.textContent});return;
+    const it=a.glossary[+g.dataset.g];openSheet({word:it.w,ru:it.ru,en:glNote(a,+g.dataset.g),ex,art:a,raw:w.textContent});return;
   }
-  S.sel={pi,a:i,b:i};S.tap={pi,i};markSel();
-  lookup(w.textContent,a,true);
+  S.tap={pi,i};
+  if(hit){S.sel={pi,a:hit.a,b:hit.b};markSel();openSheet({word:hit.word,ru:hit.ru,en:hit.en,phrase:selRaw(),ex,art:a,raw:w.textContent});return}
+  S.sel={pi,a:i,b:i};markSel();
+  lookup(w.textContent,a,true,ex);
 });
 function findSent(a,word){
-  const lw=String(word).toLowerCase();
-  for(const p of a.paras||[]){for(const s of p.split(/(?<=[.!?])\s+/)){if(s.toLowerCase().includes(lw))return s}}
+  const lw=String(word).toLowerCase(),all=[...(a.paras||[]),a.title||''];
+  for(const p of all){for(const s of p.split(/(?<=[.!?])\s+/)){if(s.toLowerCase().includes(lw))return s}}
   const first=lw.split(' ')[0];
-  for(const p of a.paras||[]){for(const s of p.split(/(?<=[.!?])\s+/)){if(s.toLowerCase().includes(first))return s}}
+  for(const p of all){for(const s of p.split(/(?<=[.!?])\s+/)){if(s.toLowerCase().includes(first))return s}}
   return '';
 }
 
@@ -456,9 +512,9 @@ function openSheet(d){
   $('sheet').classList.add('open');
   $('sx').onclick=closeSheet;
   const ad=$('sadd');if(ad)ad.onclick=()=>{const ru=d.manual?($('sru').value.trim()):d.ru;addWord({word:d.word,ru,en:d.en||'',ex:d.ex||''},d.art);openSheet(sheetData)};
-  const one=$('sone');if(one)one.onclick=()=>{if(S.tap){S.sel={pi:S.tap.pi,a:S.tap.i,b:S.tap.i};markSel()}lookup(d.raw,d.art,false)};
-  const l=$('sl');if(l)l.onclick=()=>{S.sel.a--;markSel();lookup(selRaw(),d.art,false)};
-  const r=$('sr');if(r)r.onclick=()=>{S.sel.b++;markSel();lookup(selRaw(),d.art,false)};
+  const one=$('sone');if(one)one.onclick=()=>{if(S.tap){S.sel={pi:S.tap.pi,a:S.tap.i,b:S.tap.i};markSel()}lookup(d.raw,d.art,false,d.ex)};
+  const l=$('sl');if(l)l.onclick=()=>{S.sel.a--;markSel();lookup(selRaw(),d.art,false,sentAt(d.art,S.sel.pi,S.sel.a))};
+  const r=$('sr');if(r)r.onclick=()=>{S.sel.b++;markSel();lookup(selRaw(),d.art,false,sentAt(d.art,S.sel.pi,S.sel.a))};
 }
 function closeSheet(){$('sheet').classList.remove('open');sheetData=null;S.sel=null;markSel()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
@@ -472,9 +528,9 @@ document.addEventListener('selectionchange',()=>{clearTimeout(selT);selT=setTime
 },300)});
 $('selbtn').onclick=()=>{const t=$('selbtn').dataset.t;S.sel=null;markSel();try{getSelection().removeAllRanges()}catch(e){}lookup(t,curArt(),false)};
 
-async function lookup(raw,a,auto){
+async function lookup(raw,a,auto,sent){
   raw=String(raw||'').trim();if(!raw||!a)return;
-  const ex=findSent(a,raw),key=(auto?'a|':'m|')+raw.toLowerCase()+'|'+ex;
+  const ex=sent||findSent(a,raw),key=(auto?'a|':'m|')+raw.toLowerCase()+'|'+ex;
   if(S.tcache[key]){const c=S.tcache[key];if(auto)fitSel(c.phrase);openSheet({...c,ex,art:a,raw});return}
   openSheet({word:raw,loading:true,art:a,raw});
   try{
@@ -716,8 +772,9 @@ async function loadArts(){
   const {data,error}=await S.db.from('articles').select('*').order('date',{ascending:false}).order('added',{ascending:false});
   if(error)throw error;
   S.arts=data.map(a=>({...a,date:String(a.date).slice(0,10)}));
-  if(!S.booted){S.booted=true;const id=location.hash.slice(1);if(S.arts.some(x=>x.id===id))S.open=id}
+  if(!S.booted){S.booted=true;dropEmptyHash();const id=location.hash.slice(1);if(S.arts.some(x=>x.id===id))S.open=id}
   renderSecs();if(S.view==='read')renderRead();
+  prepareNew();
 }
 async function loadWords(){
   if(!S.uid){S.words={};return}
